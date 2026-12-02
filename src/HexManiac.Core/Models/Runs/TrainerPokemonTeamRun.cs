@@ -1,4 +1,4 @@
-﻿using HavenSoft.HexManiac.Core.Models.Code;
+using HavenSoft.HexManiac.Core.Models.Code;
 using HavenSoft.HexManiac.Core.Models.Runs.Sprites;
 using HavenSoft.HexManiac.Core.ViewModels;
 using HavenSoft.HexManiac.Core.ViewModels.DataFormats;
@@ -81,6 +81,16 @@ namespace HavenSoft.HexManiac.Core.Models.Runs {
             new ArrayRunElementSegment("level", ElementContentType.Integer, 2),
             new ArrayRunEnumSegment("mon", 2, HardcodeTablesModel.PokemonNameTable)
          };
+         if (StructType == 3) {
+            segments.Add(new ArrayRunElementSegment("extra06", ElementContentType.Integer, 2));
+            for (int i = 8; i < 22; i += 2)
+               segments.Add(new ArrayRunElementSegment("extra" + i, ElementContentType.Integer, 2));
+            for (int i = 1; i <= 4; i++)
+               segments.Add(new ArrayRunEnumSegment("move" + i, 2, HardcodeTablesModel.MoveNamesTable));
+            segments.Add(new ArrayRunElementSegment("extra30", ElementContentType.Integer, 2));
+            return segments;
+         }
+
          if ((StructType & INCLUDE_ITEM) != 0) {
             segments.Add(new ArrayRunEnumSegment("item", 2, HardcodeTablesModel.ItemsTableName));
          }
@@ -105,7 +115,8 @@ namespace HavenSoft.HexManiac.Core.Models.Runs {
             if (parentArrayName == HardcodeTablesModel.MoveNamesTable && (StructType & INCLUDE_MOVES) != 0) {
                for (int j = 0; j < 4; j++) {
                   var index = start + PokemonFormat_MoveStart + j * 2;
-                  if ((StructType & INCLUDE_ITEM) != 0) index += 2;
+                  if (StructType == 3) index = start + 22 + j * 2;
+                  else if ((StructType & INCLUDE_ITEM) != 0) index += 2;
                   var moveID = model.ReadMultiByteValue(index, 2);
                   if (moveID == id) yield return index;
                }
@@ -113,7 +124,7 @@ namespace HavenSoft.HexManiac.Core.Models.Runs {
                var index = start + PokemonFormat_PokemonStart;
                var pokemonID = model.ReadMultiByteValue(index, 2);
                if (pokemonID == id) yield return index;
-            } else if (parentArrayName == HardcodeTablesModel.ItemsTableName && (StructType & INCLUDE_ITEM) != 0) {
+            } else if (parentArrayName == HardcodeTablesModel.ItemsTableName && StructType != 3 && (StructType & INCLUDE_ITEM) != 0) {
                var index = start + PokemonFormat_ItemStart;
                var itemID = model.ReadMultiByteValue(index, 2);
                if (itemID == id) yield return index;
@@ -198,6 +209,10 @@ namespace HavenSoft.HexManiac.Core.Models.Runs {
          return DeserializeRun(content, token, false, false, out changedOffsets);
       }
       public TrainerPokemonTeamRun DeserializeRun(string content, ModelDelta token, bool setDefaultMoves, bool setDefaultItems, out IReadOnlyList<int> changedOffsets) {
+         if (StructType == 3) {
+            changedOffsets = new List<int>();
+            return this;
+         }
          var changedAddresses = new HashSet<int>();
          var lines = content.Split(Environment.NewLine).Select(line => line.Trim()).ToArray();
 
@@ -277,7 +292,9 @@ namespace HavenSoft.HexManiac.Core.Models.Runs {
             start += 6;
 
             var item = string.Empty;
-            if ((StructType & INCLUDE_ITEM) != 0) {
+            if (StructType == 3) {
+               start += 16;
+            } else if ((StructType & INCLUDE_ITEM) != 0) {
                var itemID = model.ReadMultiByteValue(start, 2);
                var itemNames = cache.GetOptions(HardcodeTablesModel.ItemsTableName);
                item = itemNames.Count > itemID ? itemNames[itemID] : itemID.ToString();
