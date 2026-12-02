@@ -1,4 +1,4 @@
-﻿using HavenSoft.HexManiac.Core.Models;
+using HavenSoft.HexManiac.Core.Models;
 using HavenSoft.HexManiac.Core.Models.Code;
 using HavenSoft.HexManiac.Core.Models.Map;
 using HavenSoft.HexManiac.Core.Models.Runs;
@@ -330,6 +330,7 @@ namespace HavenSoft.HexManiac.Core.ViewModels.Map {
          var results = new AutoDictionary<int, List<int>>(i => new());
          foreach (var element in table) {
             var sub = element.GetSubTable("movesFromLevel");
+             if (sub == null) continue;
             foreach (var move in sub) {
                if (sub.Run.ElementContent.Count == 1) {
                   results[element.ArrayIndex].Add(model.ReadMultiByteValue(move.Start, 2) & 0x1FF);
